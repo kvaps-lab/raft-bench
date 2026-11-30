@@ -11,3 +11,51 @@ Build a Go tool that answers, with numbers, how an etcd cluster behaves under pa
 ## 2026-11-30: bootstrap
 
 The loop created the repository with LICENSE, NOTICE, README.md, go.mod, doc.go and this diary. Next: the first behaviour tests.
+
+## 2026-11-30: design and build order
+
+First cycle. Before writing code I fixed the shape of the tool; this entry is the reference for what comes next.
+
+### User-facing interface
+
+One binary, `raft-bench`:
+
+```
+raft-bench run --scenario FILE [--config prevote=on,checkquorum=off]... --out DIR [--backend inproc|nft]
+```
+
+A run executes one scenario document under each requested raft configuration (default: the ones listed in the scenario, else all four PreVote×CheckQuorum combinations) and writes one report pair per configuration: `DIR/<scenario>/<config>/report.json` and `report.md`. The `nft` backend (real hosts, root) comes last and is never exercised here; the default `inproc` backend runs embedded etcd members whose peer traffic crosses Go TCP proxies that can drop each direction.
+
+### File formats
+
+Scenario (YAML, `internal/scenario`):
+
+```yaml
+name: isolate-leader-from-minority
+cluster: {members: 3}            # 3 or 5
+duration: 60s
+load: {writes_per_second: 20, reads_per_second: 20, key_prefix: /bench, value_size: 128, op_timeout: 2s}
+configs: [{prevote: true, checkquorum: true}]   # optional; default all 4
+faults:
+  - {at: 10s, op: cut, a: m1, b: m3, duration: 5s}            # both directions
+  - {at: 20s, op: cut-direction, from: m1, to: m2, duration: 5s}
+  - {at: 30s, op: isolate, member: leader, peers: [m3], duration: 10s}  # peers empty = all others
+  - {at: 45s, op: flap, a: m1, b: m2, down: 500ms, up: 500ms, duration: 10s}
+```
+
+Members are `m1..mN`; the word `leader` may be used wherever a member is expected and is resolved at run time. Faults must fit inside `duration`. All durations are Go strings (`10s`, `1.5s`); JSON encodes them as such.
+
+Report (`internal/report`): JSON (machine) and Markdown (human) views of one run: leader spans and change count (identity changes only; `leader → none → same leader` is an outage, not a change), per-kind (write/read) attempts/ok/failed, error-kind buckets (timeout, unavailable, canceled, other), latency percentiles (nearest-rank p50/p90/p99/max over successful ops), longest outage per kind, and the same stats restricted to each fault window.
+
+### Components and order
+
+1. `internal/scenario` — document, parsing, validation (this cycle)
+2. `internal/report` — aggregation + rendering (this cycle)
+3. `internal/fault` — the small fault interface (`Cut`, `CutDirection`, `Isolate`, `Flap`, `Reset`) + in-process proxy backend
+4. `internal/cluster` — embedded etcd members wired through the proxies
+5. `internal/load` — steady-rate client, error classification
+6. `internal/harness` — orchestrates schedule, collects observations, builds the report
+7. `cmd/raft-bench` — CLI
+8. `internal/fault/nft` — nft/tc backend for real hosts (never run here)
+
+Next: the scenario and report contracts as tests, then their implementations.
