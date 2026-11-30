@@ -2,3 +2,7 @@ raft-bench
 Copyright 2026 The raft-bench Authors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software developed by the YAML for Go project
+(gopkg.in/yaml.v3), licensed under the MIT License and the Apache
+License, Version 2.0.
