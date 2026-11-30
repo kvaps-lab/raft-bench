@@ -59,3 +59,11 @@ Report (`internal/report`): JSON (machine) and Markdown (human) views of one run
 8. `internal/fault/nft` — nft/tc backend for real hosts (never run here)
 
 Next: the scenario and report contracts as tests, then their implementations.
+
+## 2026-11-30: scenario and report contracts done
+
+The first two components exist, contract-first as planned: `internal/scenario` (document, defaults, validation; 40+ rejection cases pinned by tests) and `internal/report` (aggregation + JSON/Markdown rendering, the Markdown format locked by a golden test). Both are green under build, vet, test and lint with zero issues; the only dependency is gopkg.in/yaml.v3 (MIT/Apache-2.0, attributed in NOTICE).
+
+Decisions worth remembering: a leader change counts only transitions to a *different* non-empty leader — losing and regaining the same leader is leaderless time, not a change; percentiles are nearest-rank over successful ops; outage length runs from the first failure of a streak to the next success or the end of the data; fault windows are `[at, at+duration)`; faults may reference the special member `leader`, resolved at run time.
+
+Next: `internal/fault` — the small fault interface (`Cut`, `CutDirection`, `Isolate`, `Flap`, `Reset`) and the in-process backend of per-direction TCP proxies that the embedded cluster will route peer traffic through. That is the piece everything else (cluster, load, harness) plugs into.
