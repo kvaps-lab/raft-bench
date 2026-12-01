@@ -2,10 +2,12 @@
 
 Bench and chaos harness that measures etcd leader changes and request errors under partial and asymmetric network partitions.
 
-Status: early work, not usable yet. There is no CLI yet; the first two components exist and are tested:
+Status: early work, not usable yet. There is no CLI yet; the first components exist and are tested:
 
 - `internal/scenario` — the scenario document (YAML): cluster shape, client load, raft configurations, timed fault schedule (`cut`, `cut-direction`, `isolate`, `flap`), with parsing, defaults and validation.
 - `internal/report` — turns a run's raw observations into a report (leader timeline and change count, per-kind request outcomes and error kinds, latency percentiles, longest outages, per-fault windows), rendered as JSON and Markdown.
+- `internal/fault` — the network-fault controller interface: faults apply until their context ends or `Reset` is called, and overlapping faults on one link compose.
+- `internal/fault/inproc` — the unprivileged in-process backend: one TCP proxy per member in front of its peer listener, attributing connections to their sender via the raft `X-Server-From` header and dropping each direction of every inter-member link independently.
 
 ## Build and test
 
